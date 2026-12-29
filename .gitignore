@@ -24,3 +24,6 @@ Sessions/
 *.aac
 *.mov
 *.mp4
+
+# Per-checkout Apple signing team
+/LocalSigning.xcconfig

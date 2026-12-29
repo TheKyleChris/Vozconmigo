@@ -1,0 +1,2 @@
+// Optional per-Mac override. Run SetupSigning.command once in this checkout.
+#include? "LocalSigning.xcconfig"
