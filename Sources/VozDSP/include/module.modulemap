@@ -1,0 +1,4 @@
+module VozDSP {
+    header "VozDSP.h"
+    export *
+}

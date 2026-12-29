@@ -1,0 +1,47 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1; classes = {}; objectVersion = 60; objects = {
+		000000000000000000000001 = {isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2730; }; buildConfigurationList = 000000000000000000000014; compatibilityVersion = "Xcode 15.0"; developmentRegion = ko; knownRegions = (ko,en,Base); mainGroup = 000000000000000000000002;  productRefGroup = 000000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (000000000000000000000004,); };
+		000000000000000000000002 = {isa = PBXGroup; children = (000000000000000000000005,000000000000000000000032,000000000000000000000003,); sourceTree = "<group>"; };
+		000000000000000000000003 = {isa = PBXGroup; children = (000000000000000000000006,); name = Products; sourceTree = "<group>"; };
+		000000000000000000000004 = {isa = PBXNativeTarget; buildConfigurationList = 000000000000000000000017; buildPhases = (000000000000000000000007,000000000000000000000008,); buildRules = (); dependencies = (); name = Vozconmigo;  productName = Vozconmigo; productReference = 000000000000000000000006; productType = "com.apple.product-type.application"; };
+		000000000000000000000005 = {isa = PBXGroup; children = (00000000000000000000001E,00000000000000000000001F,000000000000000000000020,000000000000000000000021,000000000000000000000022,000000000000000000000023,000000000000000000000024,); path = App; sourceTree = "<group>"; };
+		000000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Vozconmigo.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000028,000000000000000000000029,00000000000000000000002A,00000000000000000000002B,00000000000000000000002C,000000000000000000000046,000000000000000000000047,000000000000000000000048,000000000000000000000049,00000000000000000000004A,00000000000000000000004B,00000000000000000000004C,); runOnlyForDeploymentPostprocessing = 0; };
+		000000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		00000000000000000000001E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VozconmigoApp.swift; sourceTree = "<group>"; };
+		000000000000000000000028 = {isa = PBXBuildFile; fileRef = 00000000000000000000001E; };
+		00000000000000000000001F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio.swift; sourceTree = "<group>"; };
+		000000000000000000000029 = {isa = PBXBuildFile; fileRef = 00000000000000000000001F; };
+		000000000000000000000020 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
+		00000000000000000000002A = {isa = PBXBuildFile; fileRef = 000000000000000000000020; };
+		000000000000000000000021 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
+		00000000000000000000002B = {isa = PBXBuildFile; fileRef = 000000000000000000000021; };
+		000000000000000000000022 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Charts.swift; sourceTree = "<group>"; };
+		00000000000000000000002C = {isa = PBXBuildFile; fileRef = 000000000000000000000022; };
+		000000000000000000000023 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		000000000000000000000024 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Vozconmigo.entitlements; sourceTree = "<group>"; };
+		000000000000000000000014 = {isa = XCConfigurationList; buildConfigurations = (000000000000000000000015,000000000000000000000016,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		000000000000000000000015 = {isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; SWIFT_VERSION = 6.0; SWIFT_STRICT_CONCURRENCY = complete; MACOSX_DEPLOYMENT_TARGET = 14.0; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = auto; SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator"; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; GCC_OPTIMIZATION_LEVEL = 0; ENABLE_TESTABILITY = YES; ONLY_ACTIVE_ARCH = YES; }; name = Debug; };
+		000000000000000000000016 = {isa = XCBuildConfiguration; buildSettings = { CLANG_ENABLE_MODULES = YES; SWIFT_VERSION = 6.0; SWIFT_STRICT_CONCURRENCY = complete; MACOSX_DEPLOYMENT_TARGET = 14.0; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = auto; SUPPORTED_PLATFORMS = "macosx iphoneos iphonesimulator"; SWIFT_COMPILATION_MODE = wholemodule; }; name = Release; };
+		000000000000000000000017 = {isa = XCConfigurationList; buildConfigurations = (000000000000000000000018,000000000000000000000019,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		000000000000000000000018 = {isa = XCBuildConfiguration; buildSettings = { PRODUCT_BUNDLE_IDENTIFIER = app.vozconmigo.studio; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = "1,2"; SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Sources/VozDSP/include"; INFOPLIST_FILE = App/Info.plist; "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = App/Vozconmigo.entitlements; CODE_SIGN_STYLE = Automatic; ENABLE_HARDENED_RUNTIME = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; GCC_OPTIMIZATION_LEVEL = 0; ENABLE_TESTABILITY = YES; ONLY_ACTIVE_ARCH = YES; }; name = Debug; };
+		000000000000000000000019 = {isa = XCBuildConfiguration; buildSettings = { PRODUCT_BUNDLE_IDENTIFIER = app.vozconmigo.studio; PRODUCT_NAME = "$(TARGET_NAME)"; TARGETED_DEVICE_FAMILY = "1,2"; SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Sources/VozDSP/include"; INFOPLIST_FILE = App/Info.plist; "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = App/Vozconmigo.entitlements; CODE_SIGN_STYLE = Automatic; ENABLE_HARDENED_RUNTIME = YES; SWIFT_COMPILATION_MODE = wholemodule; }; name = Release; };
+000000000000000000000032 = {isa = PBXGroup; children = (00000000000000000000003C,00000000000000000000003D,00000000000000000000003E,00000000000000000000003F,000000000000000000000040,000000000000000000000041,000000000000000000000042,000000000000000000000043,); path = Sources; sourceTree = "<group>"; };
+00000000000000000000003C = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VozconmigoCore/Pitch.swift"; sourceTree = "<group>"; };
+000000000000000000000046 = {isa = PBXBuildFile; fileRef = 00000000000000000000003C; };
+00000000000000000000003D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VozconmigoCore/MIDI.swift"; sourceTree = "<group>"; };
+000000000000000000000047 = {isa = PBXBuildFile; fileRef = 00000000000000000000003D; };
+00000000000000000000003E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VozconmigoCore/Archive.swift"; sourceTree = "<group>"; };
+000000000000000000000048 = {isa = PBXBuildFile; fileRef = 00000000000000000000003E; };
+00000000000000000000003F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VozconmigoCore/Scoring.swift"; sourceTree = "<group>"; };
+000000000000000000000049 = {isa = PBXBuildFile; fileRef = 00000000000000000000003F; };
+000000000000000000000040 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VozconmigoCore/Transport.swift"; sourceTree = "<group>"; };
+00000000000000000000004A = {isa = PBXBuildFile; fileRef = 000000000000000000000040; };
+000000000000000000000041 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = "VozDSP/Realtime.c"; sourceTree = "<group>"; };
+00000000000000000000004B = {isa = PBXBuildFile; fileRef = 000000000000000000000041; };
+000000000000000000000042 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "VozDSP/include/VozDSP.h"; sourceTree = "<group>"; };
+000000000000000000000043 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VozconmigoCore/DisplayPitch.swift"; sourceTree = "<group>"; };
+00000000000000000000004C = {isa = PBXBuildFile; fileRef = 000000000000000000000043; };
+ }; rootObject = 000000000000000000000001;
+}
