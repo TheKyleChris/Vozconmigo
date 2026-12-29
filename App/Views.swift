@@ -263,16 +263,23 @@ struct Options: View {
             Stepper(
                 String(format: "차단 기준 조정  %+.0f dB", studio.gateAdjustment),
                 value: $studio.gateAdjustment, in: GateSettings.adjustmentRange, step: 1)
-            Text(String(format: "시작 %.0f dBFS  ·  유지 %.0f dBFS", studio.gate.onsetGateDb, studio.gate.holdGateDb))
+            Text(String(format: "일반 시작 %.0f dBFS  ·  유지 %.0f dBFS", studio.gate.onsetGateDb, studio.gate.holdGateDb))
                 .font(.subheadline.monospacedDigit())
             Text("주변 소리가 잡히면 기준을 높이고, 작은 목소리가 잘 안 잡히면 낮춰 보세요. 시끄러운 곳에서는 기준이 자동으로 올라가요.")
                 .foregroundStyle(.secondary)
+            Toggle("자유 연습에서 작은 허밍 감지", isOn: $studio.detectHumming)
+            if studio.detectHumming {
+                Text(String(format: "허밍 시작 %.0f dBFS  ·  유지 %.0f dBFS", studio.gate.humOnsetDb, studio.gate.humHoldDb))
+                    .font(.subheadline.monospacedDigit())
+                Text("중저음이 일정하게 이어지면 더 작은 소리도 인식해요. 주변 기계음까지 잡히면 꺼 보세요.")
+                    .foregroundStyle(.secondary)
+            }
             Divider()
             Label("화면 반응 속도", systemImage: "speedometer").font(.headline)
             Picker("화면 반응 속도", selection: $studio.displaySpeed) {
                 ForEach(DisplaySpeed.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.segmented)
-            Text("음이름과 미터, 그래프에만 적용돼요. 채점과 녹음에는 영향을 주지 않아요.")
+            Text("‘안정’은 떨림을 줄여 중심 음정을 보여줘요. 비브라토를 자세히 보려면 ‘빠름’을 선택하세요. 채점과 녹음에는 영향을 주지 않아요.")
                 .foregroundStyle(.secondary)
         }.panel()
         VStack(alignment: .leading, spacing: 16) {
@@ -291,7 +298,9 @@ struct Options: View {
         }.panel()
         VStack(alignment: .leading, spacing: 16) {
             Label("오디오", systemImage: "speaker.wave.2").font(.headline)
-            Picker("오디오 모드", selection: $studio.speaker) {
+            Text("자유 연습은 허밍과 긴 음을 보존하기 위해 정밀 측정을 사용해요. 반주가 있는 곡 연습의 모드를 선택하세요.")
+                .foregroundStyle(.secondary)
+            Picker("곡 연습 오디오 모드", selection: $studio.speaker) {
                 Text("스피커 연습").tag(true)
                 Text("정밀 측정").tag(false)
             }.pickerStyle(.segmented)

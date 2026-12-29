@@ -51,6 +51,9 @@ func stamp(_ seconds: Double) -> String {
     @Published var speaker = UserDefaults.standard.object(forKey: "speaker") as? Bool ?? true {
         didSet { UserDefaults.standard.set(speaker, forKey: "speaker") }
     }
+    @Published var detectHumming = UserDefaults.standard.object(forKey: "detectHumming") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(detectHumming, forKey: "detectHumming") }
+    }
     var tuning: Tuning { Tuning(notation, flats: flats, a4: a4) }
     @Published var focus = VoiceFocus(rawValue: UserDefaults.standard.string(forKey: "voiceFocus") ?? "") ?? .direct
     {
@@ -64,7 +67,9 @@ func stamp(_ seconds: Double) -> String {
     {
         didSet { UserDefaults.standard.set(displaySpeed.rawValue, forKey: "displaySpeed") }
     }
-    var gate: GateSettings { GateSettings(focus: focus, adjustment: gateAdjustment) }
+    var gate: GateSettings {
+        GateSettings(focus: focus, adjustment: gateAdjustment, detectHumming: detectHumming && page == .free)
+    }
     @Published var device = ""
     @Published var inputs = [InputChoice]()
     @Published var message: String?
@@ -159,8 +164,10 @@ func stamp(_ seconds: Double) -> String {
             scored = []
             clock = (plan?.start ?? 0) - (plan?.lead ?? 0)
             clear()
+            // Free practice has no backing track to cancel. Speech processing
+            // can suppress a sustained hum before it even reaches the detector.
             audio = try LiveAudio(
-                plan: plan, speaker: speaker, device: device, guide: guide, backing: backing, click: click,
+                plan: plan, speaker: songMode && speaker, device: device, guide: guide, backing: backing, click: click,
                 gate: gate)
             running = true
             inputs = Routing.inputs()

@@ -20,6 +20,7 @@ struct PitchPlot: View {
     let tuning: Tuning
     var span = 7.0
     var ahead = 0.15
+    @State private var previousScale: PitchPlotScale?
     var body: some View {
         let begin = now - span * (1 - ahead)
         let end = begin + span
@@ -28,14 +29,13 @@ struct PitchPlot: View {
         let pitches = points.compactMap { $0.hz.map(tuning.midi) } + guide.map { Double($0.pitch) }
         let minP = pitches.min() ?? 60
         let maxP = pitches.max() ?? 60
-        let center = ((minP + maxP) / 2).rounded()
-        let extent = max(7, ceil((maxP - minP) / 2) + 2)
+        let scale = PitchPlotScale(low: minP, high: maxP, previous: previousScale)
         PlotCanvas(
             points: points, guide: guide, tuning: tuning, now: now, begin: begin, span: span,
-            center: center, extent: extent
+            center: scale.center, extent: scale.extent
         )
-        .animation(.easeOut(duration: 0.28), value: center)
-        .animation(.easeOut(duration: 0.28), value: extent)
+        .onChange(of: scale, initial: true) { _, next in previousScale = next }
+        .animation(.easeOut(duration: 0.28), value: scale)
         .frame(height: 172)
         .accessibilityLabel("음높이 시간 그래프")
     }
@@ -169,11 +169,14 @@ struct Readout: View {
         let display = studio.display
         let midi = studio.running ? display.midi : nil
         let key = studio.running ? display.key : nil
+        let threshold = studio.gateDb ?? studio.gate.onsetGateDb
+        let belowGate = f.map { $0.confidence >= 0.78 && $0.db <= threshold } ?? false
+        let waiting = belowGate ? "입력 작음" : "판정 보류"
         let cents = (studio.target?.pitch ?? key).flatMap { note in midi.map { ($0 - Double(note)) * 100 } }
         VStack(spacing: 13) {
             HStack {
                 Label(
-                    studio.running ? (key == nil ? "판정 보류" : "발성 중") : "대기 중",
+                    studio.running ? (key == nil ? waiting : "발성 중") : "대기 중",
                     systemImage: studio.running ? "waveform" : "mic.slash"
                 )
                 .foregroundStyle(studio.running ? Color.voice : .secondary)
@@ -197,8 +200,7 @@ struct Readout: View {
                 stat("입력", f.map { String(format: "%.0f dBFS", $0.db) } ?? "—")
             }
             if !songMode {
-                let threshold = studio.running ? studio.gateDb : nil
-                InputLevel(db: f?.db, gate: threshold ?? studio.gate.onsetGateDb)
+                InputLevel(db: f?.db, gate: studio.running ? threshold : studio.gate.onsetGateDb)
             }
         }.panel()
     }

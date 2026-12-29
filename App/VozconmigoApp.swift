@@ -28,7 +28,7 @@ struct Root: View {
                             Spacer()
                             if studio.busy || studio.requesting { ProgressView().controlSize(.small) }
                             if page == .free || page == .song {
-                                Text(studio.speaker ? "스피커" : "정밀 측정")
+                                Text(page == .song && studio.speaker ? "스피커" : "정밀 측정")
                                     .font(.caption.bold()).padding(8).background(.thinMaterial, in: Capsule())
                             }
                         }

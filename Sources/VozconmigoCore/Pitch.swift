@@ -89,6 +89,31 @@ public final class MPM: PitchEngine {
         return 2 * hypot(re, im) / Double(samples.count)
     }
 
+    // Fit a local quadratic across a fraction of a cycle. At low pitches a
+    // single sample is too small a baseline: noise overwhelms the curvature.
+    private static func refine(_ lag: Double, nsdf: [Double], rate: Double) -> Double {
+        let k = Int(lag.rounded())
+        let radius = min(Int(lag * 0.06), Int(rate / 1800), nsdf.count - k - 1)
+        guard radius >= 4 else { return lag }
+        var sum = 0.0, xy = 0.0, xxy = 0.0
+        for i in -radius...radius {
+            let x = Double(i)
+            let y = nsdf[k + i]
+            sum += y
+            xy += x * y
+            xxy += x * x * y
+        }
+        let r = Double(radius)
+        let n = 2 * r + 1
+        // Symmetry cancels odd moments. These are sums of x² and x⁴.
+        let xx = r * (r + 1) * n / 3
+        let xxxx = xx * (3 * r * (r + 1) - 1) / 5
+        let curvature = (xxy - xx * sum / n) / (xxxx - xx * xx / n)
+        guard curvature < 0 else { return lag }
+        let shift = -xy / (2 * xx * curvature)
+        return abs(shift) <= r ? Double(k) + shift : lag
+    }
+
     public func analyze(_ samples: [Float], rate: Double, time: Double) -> Frame {
         let n = samples.count
         var result = Frame(time, nil, confidence: 0, db: -120)
@@ -106,29 +131,47 @@ public final class MPM: PitchEngine {
         }
         let lo = max(2, Int(rate / 1500) - 1)
         let hi = min(n - 2, Int(ceil(rate / 50)) + 2)
-        var nsdf = [Double](repeating: 0, count: hi + 2)
+        let lastLag = min(n - 1, hi + 1 + Int(rate / 1800))
+        var nsdf = [Double](repeating: 0, count: lastLag + 1)
         // NSDF denominator updates in O(1). vDSP uses contiguous, vectorized dot products.
         x.withUnsafeBufferPointer { buf in
             let p = buf.baseAddress!
             var energy = 2 * rms * rms * Double(n)
-            for k in 0...hi + 1 {
+            for k in 0...lastLag {
                 if k > 0 { energy -= Double(p[k - 1] * p[k - 1] + p[n - k] * p[n - k]) }
-                if k < lo - 1 { continue }
                 var r: Float = 0
                 vDSP_dotpr(p, 1, p + k, 1, &r, vDSP_Length(n - k))
                 nsdf[k] = 2 * Double(r) / max(energy, 1e-12)
             }
         }
         var peaks = [(lag: Double, value: Double)]()
-        for k in lo...hi {
+        // The lobe at zero delay represents a signal compared with itself.
+        guard let valley = nsdf[1...hi].firstIndex(where: { $0 <= 0.60 }) else {
+            reset()
+            return result
+        }
+        var newLobe = true
+        for k in max(lo, valley)...hi {
             let a = nsdf[k - 1]
             let b = nsdf[k]
             let c = nsdf[k + 1]
-            guard b > 0.60, a < b, b >= c else { continue }
+            if b <= 0.60 {
+                newLobe = true
+                continue
+            }
+            guard a < b, b >= c else { continue }
             let d = 0.5 * (a - c) / (a - 2 * b + c)
             let lag = Double(k) + d
             guard rate / lag >= 49.85, rate / lag <= 1505 else { continue }
-            peaks.append((lag, min(1, b + 0.25 * (c - a) * d)))
+            // One candidate per lobe. Otherwise "first close to best" picks
+            // a ripple on the rising edge and systematically reads sharp.
+            let value = min(1, b + 0.25 * (c - a) * d)
+            if newLobe {
+                peaks.append((lag, value))
+                newLobe = false
+            } else if value > peaks[peaks.count - 1].value {
+                peaks[peaks.count - 1] = (lag, value)
+            }
         }
         guard let best = peaks.map(\.value).max(), best >= 0.78,
             var peak = peaks.first(where: { $0.value >= best - 0.032 })
@@ -145,7 +188,8 @@ public final class MPM: PitchEngine {
                 peak = lower
             }
         }
-        let f = rate / peak.lag
+        let lag = peak.value >= 0.9999 ? peak.lag : Self.refine(peak.lag, nsdf: nsdf, rate: rate)
+        let f = rate / lag
         if let last, abs(abs(log2(f / last)) - 1) < 0.07, !pending,
             let old = peaks.first(where: { abs(log2(rate / $0.lag / last)) < 0.07 }),
             abs(peak.value - old.value) < 0.035
@@ -180,16 +224,20 @@ public enum VoiceFocus: String, CaseIterable, Sendable {
 
 public struct GateSettings: Sendable {
     public let focus: VoiceFocus
+    public let detectHumming: Bool
     public let adjustment: Double
     public static let adjustmentRange = -3.0...3.0
 
-    public init(focus: VoiceFocus = .direct, adjustment: Double = 0) {
+    public init(focus: VoiceFocus = .direct, adjustment: Double = 0, detectHumming: Bool = false) {
+        self.detectHumming = detectHumming
         self.focus = focus
         self.adjustment = min(Self.adjustmentRange.upperBound, max(Self.adjustmentRange.lowerBound, adjustment))
     }
 
     public var onsetGateDb: Double { focus.thresholds.start + adjustment }
     public var holdGateDb: Double { focus.thresholds.hold + adjustment }
+    var humOnsetDb: Double { max(-54, onsetGateDb - 12) }
+    var humHoldDb: Double { min(holdGateDb, max(-56, holdGateDb - 12)) }
     var onsetConfidence: Double { focus.thresholds.confidence }
 }
 
@@ -198,35 +246,79 @@ struct VoiceGate {
     private(set) var noiseFloorDb = -65.0
     private(set) var open = false
     private var candidate: Double?
-    private var count = 0
+    private var regularCount = 0
+    private var quiet = false
+    private var humWindow = [(hz: Double, harmonics: Bool)]()
 
     init(_ settings: GateSettings) { self.settings = settings }
 
-    var thresholdDb: Double {
-        open ? max(settings.holdGateDb, noiseFloorDb + 6) : max(settings.onsetGateDb, noiseFloorDb + 10)
+    // Relax the absolute level only. A hum still has to clear the room noise
+    // by the same margin as a louder voice.
+    private func threshold(hum: Bool) -> Double {
+        let onset = hum ? settings.humOnsetDb : settings.onsetGateDb
+        let hold = hum ? settings.humHoldDb : settings.holdGateDb
+        return open ? max(hold, noiseFloorDb + 6) : max(onset, noiseFloorDb + 10)
     }
 
-    mutating func accept(_ frame: Frame, vocalEnergy: Bool) -> Bool {
+    var thresholdDb: Double { threshold(hum: quiet) }
+
+    func canDetectHum(_ frame: Frame) -> Bool {
+        guard settings.detectHumming, let hz = frame.hz else { return false }
+        return (70...300).contains(hz) && frame.confidence >= (open ? 0.82 : 0.88)
+    }
+
+    private mutating func updateBackground(_ frame: Frame) {
+        guard frame.db.isFinite else { return }
+        // Never learn a softly pitched voice as room noise.
+        if frame.hz == nil && frame.confidence < 0.78 {
+            let background = min(-30, max(-65, frame.db))
+            noiseFloorDb += 0.04 * (background - noiseFloorDb)
+        } else if canDetectHum(frame), frame.confidence >= 0.95, frame.db > settings.humOnsetDb,
+            frame.db <= noiseFloorDb + 10
+        {
+            // A loud noise may have stopped just as the singer started.
+            // NSDF >= 0.95 implies little nonperiodic energy. Allow a stale
+            // floor to fall, never rise, while the clean tone continues.
+            let lower = max(-65, frame.db - 12)
+            noiseFloorDb += 0.12 * min(0, lower - noiseFloorDb)
+        }
+    }
+
+    private mutating func confirmHum(_ hz: Double, harmonics: Bool) -> Bool {
+        // Count all eligible hops, including those just above the normal gate.
+        // Otherwise a level hovering around the threshold never gets confirmed.
+        humWindow.append((hz, harmonics))
+        if humWindow.count > 6 { humWindow.removeFirst() }
+        guard humWindow.count == 6 else { return false }
+        let values = humWindow.map(\.hz).sorted()
+        let movement = 1200 * log2(values[4] / values[1])
+        return movement >= 9 || humWindow.filter(\.harmonics).count >= 3
+    }
+
+    mutating func accept(_ frame: Frame, vocalEnergy: Bool, harmonics: Bool = false) -> Bool {
+        if let hz = frame.hz, let candidate, abs(12 * log2(hz / candidate)) > 0.8 {
+            regularCount = 0
+            humWindow.removeAll(keepingCapacity: true)
+            // A different quiet tone cannot inherit the previous note's hold gate.
+            if frame.db <= threshold(hum: false) { open = false }
+        }
+        let eligible = canDetectHum(frame)
+        quiet = eligible && (frame.db <= settings.onsetGateDb || (open && quiet))
         guard let hz = frame.hz, frame.db > thresholdDb,
             frame.confidence >= (open ? 0.78 : settings.onsetConfidence), vocalEnergy
         else {
-            // Never train on a pending onset or chase a pitched source above
-            // the static gate that failed only the SNR check.
-            let unvoiced = frame.hz == nil && frame.confidence < 0.78
-            if frame.db.isFinite && (unvoiced || frame.db <= settings.onsetGateDb) {
-                let background = min(-30, max(-65, frame.db))
-                noiseFloorDb += 0.04 * (background - noiseFloorDb)
-            }
+            updateBackground(frame)
             open = false
             candidate = nil
-            count = 0
+            regularCount = 0
+            humWindow.removeAll(keepingCapacity: true)
             return false
         }
+        candidate = hz
         if !open {
-            if let candidate, abs(12 * log2(hz / candidate)) > 0.8 { count = 0 }
-            candidate = hz
-            count += 1
-            open = count >= 3
+            regularCount = frame.db > threshold(hum: false) ? regularCount + 1 : 0
+            if !eligible { humWindow.removeAll(keepingCapacity: true) }
+            open = regularCount >= 3 || (eligible && confirmHum(hz, harmonics: harmonics))
         }
         return open
     }
@@ -249,36 +341,46 @@ public final class LivePitchEngine: PitchEngine {
 
     public func analyze(_ samples: [Float], rate: Double, time: Double) -> Frame {
         var result = estimator.analyze(samples, rate: rate, time: time)
-        let vocal = result.db > gate.thresholdDb && result.hz.map {
-            hasVocalEnergy(samples, rate: rate, hz: $0, db: result.db)
-        } == true
-        if !gate.accept(result, vocalEnergy: vocal) {
+        var evidence = result
+        if !gate.open && result.hz != nil {
+            // Overlapping windows must not count an old burst as a fresh onset.
+            // Only the gate sees the quieter of the window and its newest hop.
+            let hop = Array(samples.suffix(Int((rate / 50).rounded())))
+            let recent = vDSP.rootMeanSquare(vDSP.add(-vDSP.mean(hop), hop))
+            evidence.db = min(result.db, 20 * log10(max(1e-6, Double(recent))))
+        }
+        let hum = gate.canDetectHum(evidence)
+        var vocal = false
+        var harmonics = false
+        if let hz = result.hz, evidence.db > (hum ? gate.settings.humHoldDb : gate.settings.holdGateDb) {
+            (vocal, harmonics) = vocalEvidence(
+                samples, rate: rate, hz: hz, db: result.db, checkPartials: hum && !gate.open)
+        }
+        if !gate.accept(evidence, vocalEnergy: vocal, harmonics: harmonics) {
             if !vocal && result.hz != nil { estimator.reset() }
             result.hz = nil
         }
         return result
     }
 
-    private func hasVocalEnergy(_ samples: [Float], rate: Double, hz: Double, db: Double) -> Bool {
-        if !gate.open {
-            // The 60 ms windows overlap. A burst in an older hop cannot
-            // independently supply the next 20 ms of onset evidence.
-            let hop = Array(samples.suffix(Int((rate / 50).rounded())))
-            let recent = vDSP.rootMeanSquare(vDSP.add(-vDSP.mean(hop), hop))
-            guard Double(recent) > pow(10, gate.thresholdDb / 20) else { return false }
-        }
-        // Coherent power in the first four vocal partials. A low bass
-        // fundamental can qualify through its harmonics, unlike pure rumble.
+    private func vocalEvidence(_ samples: [Float], rate: Double, hz: Double, db: Double, checkPartials: Bool)
+        -> (vocal: Bool, harmonics: Bool)
+    {
+        // Coherent power in the first four partials. For quiet onsets, also
+        // check for upper harmonics to distinguish a hum from a steady sine.
         let x = vDSP.add(-vDSP.mean(samples), samples)
-        let required = 0.18 * pow(10, db / 10)
+        let total = pow(10, db / 10)
         var power = 0.0
+        var upper = 0.0
         for harmonic in 1...4 {
             let frequency = hz * Double(harmonic)
             guard frequency >= 70, frequency <= min(2500, rate / 2) else { continue }
             let amplitude = MPM.amplitude(x, lag: rate / frequency)
-            power += amplitude * amplitude / 2
-            if power >= required { return true }
+            let energy = amplitude * amplitude / 2
+            power += energy
+            if harmonic > 1 { upper += energy }
+            if power >= 0.18 * total && (!checkPartials || upper >= 0.005 * total) { break }
         }
-        return false
+        return (power >= 0.18 * total, upper >= 0.005 * total)
     }
 }
